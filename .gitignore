@@ -1,0 +1,20 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Build & Releases
+build/
+dist/
+releases/
+*.exe
+
+# OS
+.DS_Store
+Thumbs.db
+
