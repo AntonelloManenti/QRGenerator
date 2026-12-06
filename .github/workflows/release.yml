@@ -9,6 +9,7 @@ on:
       - 'v*'
     paths-ignore:
       - 'README.md'
+      - 'CHANGELOG.md'
       - 'img/**'
       - '*.ipynb'
       - 'LICENSE'
@@ -153,15 +154,64 @@ jobs:
             "releases\qrgenerator_setup_v$ver.exe"
           }
 
+          # Trova il tag precedente coerente col canale per il confronto delle modifiche
+          $allTags = git tag --sort=-v:refname | Where-Object { $_ -and $_ -ne $tag }
+          if ($channel -eq "stable") {
+            $prevTag = $allTags | Where-Object { $_ -notmatch '-(alpha|beta|rc)' } | Select-Object -First 1
+          } else {
+            $prevTag = $allTags | Select-Object -First 1
+          }
+
+          # Estrae la sezione dedicata da CHANGELOG.md (se presente)
+          $notesLines = @()
+          if (Test-Path "CHANGELOG.md") {
+            $cl = Get-Content -Raw -Path "CHANGELOG.md" -Encoding UTF8
+            $escapedVer = [regex]::Escape($ver)
+            $pattern = "(?ms)^##\s+\[$escapedVer\][^\r\n]*\r?\n(.*?)(?=^##\s+\[|\z)"
+            if ($cl -match $pattern) {
+              $sectionBody = $Matches[1].Trim()
+              $sectionBody = ($sectionBody -replace '(?m)^---\s*$', '').Trim()
+              if ($sectionBody) {
+                $notesLines += $sectionBody
+              }
+            }
+          }
+
+          # Fallback automatico dai commit se la sezione non e' presente in CHANGELOG.md
+          if ($notesLines.Count -eq 0) {
+            if ($prevTag) {
+              $notesLines += "### Modifiche rispetto a $prevTag"
+              $commits = git log "$prevTag..HEAD" --no-merges --pretty=format:"- %s (%h)"
+            } else {
+              $notesLines += "### Modifiche incluse in questa release"
+              $commits = git log -n 20 --no-merges --pretty=format:"- %s (%h)"
+            }
+            if ($commits) {
+              $notesLines += $commits
+            } else {
+              $notesLines += "- Aggiornamento alla versione $ver."
+            }
+          }
+
+          if ($prevTag) {
+            $notesLines += ""
+            $notesLines += "---"
+            $notesLines += "**Confronto completo delle modifiche:** https://github.com/${{ github.repository }}/compare/$prevTag...$tag"
+          }
+
+          $notesFile = "release_notes.md"
+          ($notesLines -join "`n") | Set-Content -Path $notesFile -Encoding UTF8
+
           if ("${{ steps.version.outputs.release_exists }}" -eq "true") {
             gh release upload $tag $setupFile --clobber
+            gh release edit $tag --notes-file $notesFile
           } elseif ($channel -eq "beta") {
             gh release create $tag $setupFile `
               --title "QR Generator Beta v$ver" `
               --prerelease `
-              --generate-notes
+              --notes-file $notesFile
           } else {
             gh release create $tag $setupFile `
               --title "QR Generator v$ver" `
-              --generate-notes
+              --notes-file $notesFile
           }
