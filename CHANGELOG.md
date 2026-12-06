@@ -5,6 +5,13 @@ Ad ogni nuova release su GitHub, il workflow `.github/workflows/release.yml` est
 
 ---
 
+## [1.0.3-beta.1] - 2026-12-06
+### Modifiche rispetto alla v1.0.2-beta.2
+- **Nuova icona arancione per la Beta (`icona_beta.ico`)**: sostituita l'icona blu con una versione dedicata a sfondo **arancione** su setup `.exe`, eseguibile, finestra dell'app, taskbar e collegamenti Start/Desktop, per distinguere a colpo d'occhio `QR Generator Beta` dalla versione stabile.
+- **Aggiornamento automatico icone Windows**: aggiunto `ChangesAssociations=yes` nell'installer per forzare l'aggiornamento della cache delle icone di Esplora Risorse al termine dell'update.
+
+---
+
 ## [1.0.2] - 2026-12-06
 ### Modifiche rispetto alla v1.0.1
 - **Installer Windows**: aggiunta la scelta esplicita per creare il collegamento nel **menu Start** (oltre all'icona sul Desktop).

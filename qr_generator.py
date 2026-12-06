@@ -25,7 +25,7 @@ except ImportError:
 # **IMPORTANTE: Incrementa questa versione (es. "1.0.1") prima di fare push su main
 # per far generare automaticamente il nuovo setup e la release su GitHub.**
 APP_NAME = "QRGenerator"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3-beta.1"
 APP_AUTHOR = "Antonello Manenti"
 APP_LICENSE = "MIT License"
 
