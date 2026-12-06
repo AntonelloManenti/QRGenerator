@@ -6,6 +6,12 @@ on:
       - main
     tags:
       - 'v*'
+    paths-ignore:
+      - 'README.md'
+      - 'img/**'
+      - '*.ipynb'
+      - 'LICENSE'
+      - 'updates/**'
   workflow_dispatch:
 
 permissions:
@@ -45,6 +51,7 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             $releaseExists = $true
           }
+          $global:LASTEXITCODE = 0
           $ErrorActionPreference = $prevEap
 
           if ("${{ github.event_name }}" -eq "workflow_dispatch" -or "${{ github.ref_type }}" -eq "tag" -or -not $releaseExists) {
@@ -55,6 +62,7 @@ jobs:
             echo "should_release=false" >> $env:GITHUB_OUTPUT
             Write-Host "Release $tag already exists. Skipping build. Bump APP_VERSION in qr_generator.py to publish a new release."
           }
+          exit 0
 
       - name: Set up Python 3.11
         if: steps.version.outputs.should_release == 'true'
