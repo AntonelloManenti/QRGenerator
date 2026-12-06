@@ -38,12 +38,10 @@ python qr_generator.py
 - Alla conferma, l'app scarica il nuovo installer mostrando la barra di avanzamento, esegue l'aggiornamento in modalità silenziosa tramite Inno Setup e riavvia automaticamente la nuova versione.
 - In assenza di connessione internet (o se la versione è già aggiornata), il controllo viene saltato silenziosamente e l'app funziona normalmente offline.
 
-#### Pubblicare una nuova versione (Manutentori)
-Il repository include un workflow GitHub Actions (`.github/workflows/release.yml`) che compila automaticamente l'eseguibile (`PyInstaller`) e l'installer Windows (`Inno Setup`) **solo quando cambia la versione** (non quando modifichi README o screenshot):
-1. Incrementa `APP_VERSION` in `qr_generator.py` (es. da `"1.0.0"` a `"1.0.1"`).
-2. Fai commit e push su `main` (oppure crea e pusha un tag `v1.0.1`).
-3. GitHub Actions compila automaticamente `qrgenerator_setup_v1.0.1.exe` e pubblica la nuova Release su GitHub.
-4. Chi ha già installato l'applicazione riceverà e installerà automaticamente l'aggiornamento al successivo avvio.
+#### Pubblicare una nuova versione e test Beta (Manutentori)
+Il repository include un workflow GitHub Actions (`.github/workflows/release.yml`) con **due canali separati** (e compilazione attiva **solo quando cambia `APP_VERSION`**, non per modifiche a README o screenshot):
+- **Canale Beta / Test (branch `dev`):** imposta una versione con suffisso `-beta.X` (es. `APP_VERSION = "1.0.2-beta.1"`) e fai push su `dev`. GitHub Actions pubblica una **Pre-release** con `qrgenerator_setup_beta_v1.0.2-beta.1.exe` che installa **`QR Generator Beta`** in affiancamento alla versione stabile, senza inviare nulla agli utenti finali.
+- **Canale Stabile / Produzione (branch `main`):** dopo aver testato la beta, fai merge di `dev` su `main`, imposta la versione stabile (es. `APP_VERSION = "1.0.2"`) e fai push su `main`. GitHub Actions pubblica la **Release ufficiale** (`qrgenerator_setup_v1.0.2.exe`) e tutti gli utenti installati ricevono l'aggiornamento al successivo avvio.
 
 ---
 
@@ -78,12 +76,10 @@ python qr_generator.py
 - Upon confirmation, the app downloads the new installer with a progress bar, runs Inno Setup silently, replaces the files, and restarts automatically into the updated version.
 - If there is no internet connection (or no newer release exists), the check fails silently and the app works normally offline.
 
-#### Publishing a new release (Maintainers)
-This repository includes a GitHub Actions workflow (`.github/workflows/release.yml`) that automatically builds the Windows executable (`PyInstaller`) and installer (`Inno Setup`) **only when the version changes** (not when updating the README or screenshots):
-1. Update `APP_VERSION` in `qr_generator.py` (for example, from `"1.0.0"` to `"1.0.1"`).
-2. Commit and push to `main` (or push a tag `v1.0.1`).
-3. GitHub Actions automatically builds `qrgenerator_setup_v1.0.1.exe` and publishes a new GitHub Release.
-4. Existing installations will detect and install the update automatically on next launch.
+#### Publishing releases & Beta testing (Maintainers)
+This repository includes a GitHub Actions workflow (`.github/workflows/release.yml`) with **two isolated channels** (building **only when `APP_VERSION` changes**, never for README/screenshot-only commits):
+- **Beta / Test channel (`dev` branch):** set a pre-release version (e.g. `APP_VERSION = "1.0.2-beta.1"`) and push to `dev`. GitHub Actions publishes a **Pre-release** (`qrgenerator_setup_beta_v1.0.2-beta.1.exe`) installing **`QR Generator Beta`** side-by-side with the stable app, completely invisible to production users.
+- **Stable / Production channel (`main` branch):** once verified, merge `dev` into `main`, set the stable version (e.g. `APP_VERSION = "1.0.2"`), and push to `main`. GitHub Actions publishes the official **Release** (`qrgenerator_setup_v1.0.2.exe`) and all installed users auto-update on next launch.
 
 ---
 

@@ -3,10 +3,23 @@
 ; Non-commercial use only
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.0.1"
 #endif
 
-#define MyAppName "QR Generator"
+#ifndef AppChannel
+  #define AppChannel "stable"
+#endif
+
+#if AppChannel == "beta"
+  #define MyAppName "QR Generator Beta"
+  #define MyAppId "{{C4E2B7A1-3F59-4B8E-9D12-7A6E8C1F4B90}"
+  #define MyOutputBaseFilename "qrgenerator_setup_beta_v" + MyAppVersion
+#else
+  #define MyAppName "QR Generator"
+  #define MyAppId "{{89D8ACF8-7B8A-4DAE-9E06-6AE662756972}"
+  #define MyOutputBaseFilename "qrgenerator_setup_v" + MyAppVersion
+#endif
+
 #define MyAppPublisher "Antonello Manenti"
 #define MyAppURL "https://github.com/AntonelloManenti/QRGenerator/"
 #define MyAppExeName "QRGenerator.exe"
@@ -14,7 +27,7 @@
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
-AppId={{89D8ACF8-7B8A-4DAE-9E06-6AE662756972}
+AppId={#MyAppId}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 ;AppVerName={#MyAppName} {#MyAppVersion}
@@ -41,7 +54,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=force
 CloseApplicationsFilter=*.exe
 OutputDir=releases
-OutputBaseFilename=qrgenerator_setup_v{#MyAppVersion}
+OutputBaseFilename={#MyOutputBaseFilename}
 SetupIconFile=icona.ico
 SolidCompression=yes
 WizardStyle=modern

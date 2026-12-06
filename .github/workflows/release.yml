@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - dev
     tags:
       - 'v*'
     paths-ignore:
@@ -27,7 +28,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Read APP_VERSION and check if release is needed
+      - name: Read APP_VERSION, validate channel, and check if release is needed
         id: version
         shell: pwsh
         env:
@@ -40,9 +41,34 @@ jobs:
             Write-Error "APP_VERSION not found in qr_generator.py"
             exit 1
           }
+
           $tag = "v$ver"
+          $isBeta = $ver -match '-(alpha|beta|rc)'
+          $refName = "${{ github.ref_name }}"
+          $refType = "${{ github.ref_type }}"
+          $eventName = "${{ github.event_name }}"
+
+          # Protezioni anti-pasticcio tra branch main (Stabile) e branch dev (Beta)
+          if ($refType -eq "branch" -and $refName -eq "main") {
+            if ($isBeta) {
+              Write-Error "BLOCCATO: APP_VERSION='$ver' e' una versione beta/pre-release ma sei sul branch 'main'! Rimuovi '-beta...' prima di rilasciare in produzione."
+              exit 1
+            }
+            $channel = "stable"
+          } elseif ($refType -eq "branch" -and $refName -eq "dev") {
+            if (-not $isBeta) {
+              Write-Host "Branch 'dev' con versione stabile '$ver' (probabile riallineamento da main). Build saltata per sicurezza: su 'dev' usa versioni '-beta.X' (es. 1.0.2-beta.1)."
+              echo "should_release=false" >> $env:GITHUB_OUTPUT
+              exit 0
+            }
+            $channel = "beta"
+          } else {
+            $channel = if ($isBeta) { "beta" } else { "stable" }
+          }
+
           echo "version=$ver" >> $env:GITHUB_OUTPUT
           echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "channel=$channel" >> $env:GITHUB_OUTPUT
 
           $releaseExists = $false
           $prevEap = $ErrorActionPreference
@@ -54,13 +80,13 @@ jobs:
           $global:LASTEXITCODE = 0
           $ErrorActionPreference = $prevEap
 
-          if ("${{ github.event_name }}" -eq "workflow_dispatch" -or "${{ github.ref_type }}" -eq "tag" -or -not $releaseExists) {
+          if ($eventName -eq "workflow_dispatch" -or $refType -eq "tag" -or -not $releaseExists) {
             echo "should_release=true" >> $env:GITHUB_OUTPUT
             echo "release_exists=$releaseExists" >> $env:GITHUB_OUTPUT
-            Write-Host "Release $tag will be built and published (existing=$releaseExists)."
+            Write-Host "Channel=$channel | Release $tag will be built and published (existing=$releaseExists)."
           } else {
             echo "should_release=false" >> $env:GITHUB_OUTPUT
-            Write-Host "Release $tag already exists. Skipping build. Bump APP_VERSION in qr_generator.py to publish a new release."
+            Write-Host "Channel=$channel | Release $tag already exists. Skipping build. Bump APP_VERSION in qr_generator.py to publish a new release."
           }
           exit 0
 
@@ -82,6 +108,7 @@ jobs:
         shell: pwsh
         run: |
           pyinstaller --clean --noconfirm QRGenerator.spec
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "dist\QRGenerator\QRGenerator.exe")) {
             Write-Error "PyInstaller did not produce dist\QRGenerator\QRGenerator.exe"
             exit 1
@@ -95,9 +122,17 @@ jobs:
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y
           }
-          & $iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" script_install_qrgenerator.iss
+          $ver = "${{ steps.version.outputs.version }}"
+          $channel = "${{ steps.version.outputs.channel }}"
+          & $iscc "/DMyAppVersion=$ver" "/DAppChannel=$channel" script_install_qrgenerator.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $setupFile = "releases\qrgenerator_setup_v${{ steps.version.outputs.version }}.exe"
+
+          $setupFile = if ($channel -eq "beta") {
+            "releases\qrgenerator_setup_beta_v$ver.exe"
+          } else {
+            "releases\qrgenerator_setup_v$ver.exe"
+          }
+
           if (-not (Test-Path $setupFile)) {
             Write-Error "Inno Setup did not produce $setupFile"
             exit 1
@@ -111,10 +146,20 @@ jobs:
         run: |
           $tag = "${{ steps.version.outputs.tag }}"
           $ver = "${{ steps.version.outputs.version }}"
-          $setupFile = "releases\qrgenerator_setup_v$ver.exe"
+          $channel = "${{ steps.version.outputs.channel }}"
+          $setupFile = if ($channel -eq "beta") {
+            "releases\qrgenerator_setup_beta_v$ver.exe"
+          } else {
+            "releases\qrgenerator_setup_v$ver.exe"
+          }
 
           if ("${{ steps.version.outputs.release_exists }}" -eq "true") {
             gh release upload $tag $setupFile --clobber
+          } elseif ($channel -eq "beta") {
+            gh release create $tag $setupFile `
+              --title "QR Generator Beta v$ver" `
+              --prerelease `
+              --generate-notes
           } else {
             gh release create $tag $setupFile `
               --title "QR Generator v$ver" `

@@ -28,12 +28,23 @@ APP_NAME = "QRGenerator"
 APP_VERSION = "1.0.1"
 APP_AUTHOR = "Antonello Manenti"
 APP_LICENSE = "MIT License"
-APP_UNINSTALL_ID = "{89D8ACF8-7B8A-4DAE-9E06-6AE662756972}_is1"
+
+APP_CHANNEL = "beta" if Version(APP_VERSION).is_prerelease else "stable"
+APP_DISPLAY_NAME = "QR Generator Beta" if APP_CHANNEL == "beta" else "QR Generator"
+APP_UNINSTALL_ID = (
+    "{C4E2B7A1-3F59-4B8E-9D12-7A6E8C1F4B90}_is1"
+    if APP_CHANNEL == "beta"
+    else "{89D8ACF8-7B8A-4DAE-9E06-6AE662756972}_is1"
+)
 
 GITHUB_REPO = "AntonelloManenti/QRGenerator"
 GITHUB_REPO_URL = f"https://github.com/{GITHUB_REPO}"
-GITHUB_RELEASES_URL = f"{GITHUB_REPO_URL}/releases/latest"
+GITHUB_RELEASES_PAGE_URL = f"{GITHUB_REPO_URL}/releases"
+GITHUB_RELEASES_URL = (
+    GITHUB_RELEASES_PAGE_URL if APP_CHANNEL == "beta" else f"{GITHUB_REPO_URL}/releases/latest"
+)
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_ALL_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=20"
 
 # Imposta a True se vuoi scaricare e installare gli aggiornamenti senza chiedere conferma
 AUTO_INSTALL_UPDATES = False
@@ -60,46 +71,90 @@ log.setLevel(logging.INFO)
 # ------------------------------------------------
 
 
+def _select_setup_asset(assets, channel):
+    """Seleziona l'installer .exe corrispondente al canale ('stable' o 'beta')."""
+    for asset in assets:
+        name = (asset.get("name") or "").lower()
+        url = asset.get("browser_download_url")
+        if not url or not name.endswith(".exe"):
+            continue
+        is_beta_asset = "beta" in name
+        if channel == "beta" and is_beta_asset:
+            return url, asset["name"]
+        if channel == "stable" and "setup" in name and not is_beta_asset:
+            return url, asset["name"]
+
+    if channel == "stable":
+        for asset in assets:
+            name = (asset.get("name") or "").lower()
+            url = asset.get("browser_download_url")
+            if url and name.endswith(".exe") and "beta" not in name:
+                return url, asset["name"]
+
+    return None
+
+
 def fetch_latest_release():
-    """Controlla l'ultima release su GitHub e restituisce (version_str, download_url, asset_name) o None."""
+    """Controlla l'ultima release compatibile col canale corrente e restituisce (version_str, download_url, asset_name) o None."""
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": f"{APP_NAME}/{APP_VERSION}",
     }
+    current_ver = Version(APP_VERSION)
+
+    if APP_CHANNEL == "beta":
+        response = requests.get(GITHUB_ALL_RELEASES_API, headers=headers, timeout=6)
+        if response.status_code != 200:
+            return None
+
+        best_candidate = None
+        best_version = current_ver
+        for release in response.json() or []:
+            if release.get("draft") or not release.get("prerelease"):
+                continue
+            tag_name = (release.get("tag_name") or "").strip()
+            remote_version_str = tag_name.lstrip("vV")
+            if not remote_version_str:
+                continue
+            try:
+                remote_ver = Version(remote_version_str)
+            except InvalidVersion:
+                continue
+            if remote_ver <= best_version:
+                continue
+
+            selected = _select_setup_asset(release.get("assets") or [], "beta")
+            if selected:
+                best_version = remote_ver
+                best_candidate = (remote_version_str, selected[0], selected[1])
+
+        return best_candidate
+
     response = requests.get(GITHUB_LATEST_RELEASE_API, headers=headers, timeout=6)
     if response.status_code != 200:
         return None
 
     data = response.json()
+    if data.get("draft") or data.get("prerelease"):
+        return None
+
     tag_name = (data.get("tag_name") or "").strip()
     remote_version_str = tag_name.lstrip("vV")
     if not remote_version_str:
         return None
 
     try:
-        if Version(remote_version_str) <= Version(APP_VERSION):
+        remote_ver = Version(remote_version_str)
+        if remote_ver.is_prerelease or remote_ver <= current_ver:
             return None
     except InvalidVersion:
         return None
 
-    assets = data.get("assets") or []
-    setup_asset = None
-    for asset in assets:
-        name = (asset.get("name") or "").lower()
-        if name.endswith(".exe") and "setup" in name:
-            setup_asset = asset
-            break
-    if setup_asset is None:
-        for asset in assets:
-            name = (asset.get("name") or "").lower()
-            if name.endswith(".exe"):
-                setup_asset = asset
-                break
-
-    if not setup_asset or not setup_asset.get("browser_download_url"):
+    selected = _select_setup_asset(data.get("assets") or [], "stable")
+    if not selected:
         return None
 
-    return remote_version_str, setup_asset["browser_download_url"], setup_asset["name"]
+    return remote_version_str, selected[0], selected[1]
 
 
 # ------------------------------------------------
@@ -119,7 +174,8 @@ class QRGenerator(ctk.CTk):
             pass  # Ignora se l'OS non supporta .iconbitmap() o l'icona non è trovata
 
         # --- Configurazione Base ---
-        self.title(f"QR Generator - Comune di Salò (v{APP_VERSION})")
+        title_prefix = "QR Generator [BETA]" if APP_CHANNEL == "beta" else "QR Generator"
+        self.title(f"{title_prefix} - Comune di Salò (v{APP_VERSION})")
         ctk.set_appearance_mode("System")
         ctk.set_default_color_theme("blue")
         self.geometry("1000x600")
@@ -328,8 +384,8 @@ class QRGenerator(ctk.CTk):
     def show_info_dialog(self):
         """Mostra le informazioni dell'app e lo stato aggiornamenti con opzione di aggiornamento forzato."""
         info_win = ctk.CTkToplevel(self)
-        info_win.title("Informazioni - QR Generator")
-        info_win.geometry("470x410")
+        info_win.title(f"Informazioni - {APP_DISPLAY_NAME}")
+        info_win.geometry("470x435")
         info_win.resizable(False, False)
         info_win.transient(self)
         info_win.grab_set()
@@ -339,7 +395,7 @@ class QRGenerator(ctk.CTk):
 
         ctk.CTkLabel(
             container,
-            text="QR Generator",
+            text=APP_DISPLAY_NAME,
             font=ctk.CTkFont(size=20, weight="bold"),
         ).pack(anchor="w")
 
@@ -353,8 +409,10 @@ class QRGenerator(ctk.CTk):
         details_frame = ctk.CTkFrame(container, corner_radius=8)
         details_frame.pack(fill="x", pady=(0, 14))
 
+        channel_label = "Beta (Test / Pre-release)" if APP_CHANNEL == "beta" else "Stabile (Produzione)"
         rows = [
             ("Versione:", f"v{APP_VERSION}"),
+            ("Canale:", channel_label),
             ("Autore:", APP_AUTHOR),
             ("Licenza:", APP_LICENSE),
         ]
@@ -495,8 +553,8 @@ class QRGenerator(ctk.CTk):
             return
 
         confirm = messagebox.askyesno(
-            "Disinstalla QR Generator",
-            "Sei sicuro di voler disinstallare completamente QR Generator da questo PC?\n"
+            f"Disinstalla {APP_DISPLAY_NAME}",
+            f"Sei sicuro di voler disinstallare completamente {APP_DISPLAY_NAME} da questo PC?\n"
             "L'applicazione verrà chiusa e tutti i suoi file installati saranno rimossi.",
         )
         if not confirm:
