@@ -14,10 +14,12 @@
   #define MyAppName "QR Generator Beta"
   #define MyAppId "{{C4E2B7A1-3F59-4B8E-9D12-7A6E8C1F4B90}"
   #define MyOutputBaseFilename "qrgenerator_setup_beta_v" + MyAppVersion
+  #define MyIconFile "icona_beta.ico"
 #else
   #define MyAppName "QR Generator"
   #define MyAppId "{{89D8ACF8-7B8A-4DAE-9E06-6AE662756972}"
   #define MyOutputBaseFilename "qrgenerator_setup_v" + MyAppVersion
+  #define MyIconFile "icona.ico"
 #endif
 
 #define MyAppPublisher "Antonello Manenti"
@@ -53,9 +55,10 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=force
 CloseApplicationsFilter=*.exe
+ChangesAssociations=yes
 OutputDir=releases
 OutputBaseFilename={#MyOutputBaseFilename}
-SetupIconFile=icona.ico
+SetupIconFile={#MyIconFile}
 SolidCompression=yes
 WizardStyle=modern
 

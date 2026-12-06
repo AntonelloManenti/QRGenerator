@@ -31,6 +31,7 @@ APP_LICENSE = "MIT License"
 
 APP_CHANNEL = "beta" if Version(APP_VERSION).is_prerelease else "stable"
 APP_DISPLAY_NAME = "QR Generator Beta" if APP_CHANNEL == "beta" else "QR Generator"
+APP_ICON_FILE = "icona_beta.ico" if APP_CHANNEL == "beta" else "icona.ico"
 APP_UNINSTALL_ID = (
     "{C4E2B7A1-3F59-4B8E-9D12-7A6E8C1F4B90}_is1"
     if APP_CHANNEL == "beta"
@@ -169,7 +170,7 @@ class QRGenerator(ctk.CTk):
         # --- Impostazione Icona Finestra e Taskbar ---
         try:
             # Questa linea imposta l'icona nella barra del titolo e taskbar su Windows
-            self.iconbitmap(resource_path("icona.ico"))
+            self.iconbitmap(resource_path(APP_ICON_FILE))
         except Exception:
             pass  # Ignora se l'OS non supporta .iconbitmap() o l'icona non è trovata
 
