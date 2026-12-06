@@ -16,12 +16,15 @@ Generatore di QR Code semplice, pulito, leggero e gratuito per la pubblica ammin
 - Salvataggio diretto in formato `.png` ottimizzato.
 
 ### Installazione (Windows)
-1. Apri la pagina [GitHub Releases](https://github.com/AntonelloManenti/QRGenerator/releases/latest).
-2. Scarica l'installer Windows più recente (a partire dalla versione `v1.0.0`, es. `qrgenerator_setup_v1.0.0.exe`).
+1. Apri la pagina [Ultima versione stabile su GitHub Releases](https://github.com/AntonelloManenti/QRGenerator/releases/latest) *(link diretto all'ultima versione stabile pubblicata)*.
+2. Scarica l'installer Windows più recente (a partire dalla versione `v1.0.0`, es. `qrgenerator_setup_v1.0.2.exe`).
 3. Avvia il file di setup e segui la procedura guidata:
    - Di default l'installazione avviene **per singolo utente** (senza richiedere privilegi di amministratore), così da consentire gli aggiornamenti automatici senza blocchi UAC.
-   - Durante il setup è comunque possibile scegliere l'installazione per tutti gli utenti del PC.
+   - Durante il setup è comunque possibile scegliere l'installazione per tutti gli utenti del PC e selezionare i collegamenti nel menu Start e sul Desktop.
 4. Avvia **QR Generator** dal menu Start (o dal collegamento sul Desktop, se selezionato).
+
+- **Ultima versione Beta (test):** [QR Generator Beta `v1.0.2-beta.2`](https://github.com/AntonelloManenti/QRGenerator/releases/tag/v1.0.2-beta.2) *(si installa affiancata alla versione stabile come `QR Generator Beta`)*.
+- **Tutte le release (stabili e beta):** [Elenco completo di tutte le GitHub Releases](https://github.com/AntonelloManenti/QRGenerator/releases).
 
 #### Avvio da codice sorgente (Sviluppatori)
 Richiede Python 3.11 o superiore:
@@ -54,12 +57,15 @@ Il repository include un workflow GitHub Actions (`.github/workflows/release.yml
 - Export directly to optimized `.png` files.
 
 ### Installation (Windows)
-1. Go to the [GitHub Releases](https://github.com/AntonelloManenti/QRGenerator/releases/latest) page.
-2. Download the latest Windows installer (starting from `v1.0.0`, e.g. `qrgenerator_setup_v1.0.0.exe`).
+1. Go to the [Latest Stable Release on GitHub](https://github.com/AntonelloManenti/QRGenerator/releases/latest) *(direct link to the latest stable version)*.
+2. Download the latest Windows installer (starting from `v1.0.0`, e.g. `qrgenerator_setup_v1.0.2.exe`).
 3. Run the setup executable and follow the wizard:
    - By default, QRGenerator installs **per-user** (no administrator privileges required), which also allows seamless silent auto-updates.
-   - If preferred, you can choose a system-wide installation during setup.
+   - During setup you can choose a system-wide installation and select Start Menu and Desktop shortcuts.
 4. Launch **QR Generator** from the Start menu (or desktop shortcut, if selected).
+
+- **Latest Beta version (testing):** [QR Generator Beta `v1.0.2-beta.2`](https://github.com/AntonelloManenti/QRGenerator/releases/tag/v1.0.2-beta.2) *(installs side-by-side as `QR Generator Beta`)*.
+- **All releases (stable & beta):** [Full list of all GitHub Releases](https://github.com/AntonelloManenti/QRGenerator/releases).
 
 #### Run from source (Developers)
 Requires Python 3.11+:
