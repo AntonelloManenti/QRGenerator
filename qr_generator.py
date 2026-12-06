@@ -4,12 +4,18 @@ import logging
 import threading
 import tempfile
 import subprocess
+import webbrowser
 import customtkinter as ctk
 from tkinter import messagebox, filedialog
 import qrcode
 from PIL import Image, ImageDraw
 import requests
 from packaging.version import Version, InvalidVersion
+
+try:
+    import winreg
+except ImportError:
+    winreg = None
 
 
 # ================================================
@@ -19,9 +25,14 @@ from packaging.version import Version, InvalidVersion
 # **IMPORTANTE: Incrementa questa versione (es. "1.0.1") prima di fare push su main
 # per far generare automaticamente il nuovo setup e la release su GitHub.**
 APP_NAME = "QRGenerator"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
+APP_AUTHOR = "Antonello Manenti"
+APP_LICENSE = "MIT License"
+APP_UNINSTALL_ID = "{89D8ACF8-7B8A-4DAE-9E06-6AE662756972}_is1"
 
 GITHUB_REPO = "AntonelloManenti/QRGenerator"
+GITHUB_REPO_URL = f"https://github.com/{GITHUB_REPO}"
+GITHUB_RELEASES_URL = f"{GITHUB_REPO_URL}/releases/latest"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
 # Imposta a True se vuoi scaricare e installare gli aggiornamenti senza chiedere conferma
@@ -123,10 +134,13 @@ class QRGenerator(ctk.CTk):
         self.logo_source_var = ctk.StringVar(value="none")
         self.ui_dirty = False
         self.has_generated_once = False  # Flag essenziale per la logica "RIAGGIORNA"
+        self.available_update = None
+        self.menu_popup = None
 
         # --- Setup UI ---
         self._setup_ui()
         self.update_logo_ui_on_selection(initial_setup=True)  # Imposta l'UI senza marcare dirty
+        self.bind("<Button-1>", self._on_root_click, add="+")
 
         # Forza lo stato iniziale del pulsante
         self.btn_generate.configure(text="GENERA QRCODE", fg_color="#3B8ED4")
@@ -144,10 +158,17 @@ class QRGenerator(ctk.CTk):
         try:
             release = fetch_latest_release()
             if release:
+                self.available_update = release
                 remote_version, download_url, asset_name = release
+                self.after(0, self._mark_update_badge)
                 self.after(0, self._prompt_update, remote_version, download_url, asset_name)
         except Exception as e:
             log.warning(f"Controllo aggiornamenti non riuscito: {e}")
+
+    def _mark_update_badge(self):
+        """Evidenzia nel pulsante Menu che è disponibile un aggiornamento."""
+        if hasattr(self, "btn_menu") and self.btn_menu.winfo_exists():
+            self.btn_menu.configure(text="🔔 Menu", fg_color="#D97706", hover_color="#B45309")
 
     def _prompt_update(self, remote_version, download_url, asset_name):
         if not AUTO_INSTALL_UPDATES:
@@ -241,6 +262,271 @@ class QRGenerator(ctk.CTk):
             f"Impossibile completare l'aggiornamento automatico:\n{error_msg}",
         )
 
+    # --- Menu in alto a destra (Info / Disinstalla) ---
+    def _toggle_menu(self):
+        if self.menu_popup is not None and self.menu_popup.winfo_exists():
+            self._close_menu()
+            return
+
+        self.menu_popup = ctk.CTkFrame(self, corner_radius=8, border_width=1)
+
+        info_text = "ℹ️  Info (Aggiornamento!)" if self.available_update else "ℹ️  Info"
+        btn_info = ctk.CTkButton(
+            self.menu_popup,
+            text=info_text,
+            anchor="w",
+            fg_color="transparent",
+            text_color=("gray10", "gray90"),
+            hover_color=("gray85", "gray25"),
+            height=34,
+            width=180,
+            command=self._on_menu_info,
+        )
+        btn_info.pack(fill="x", padx=6, pady=(6, 3))
+
+        btn_uninstall = ctk.CTkButton(
+            self.menu_popup,
+            text="🗑️  Disinstalla",
+            anchor="w",
+            fg_color="transparent",
+            text_color=("#B91C1C", "#F87171"),
+            hover_color=("#FEE2E2", "#450A0A"),
+            height=34,
+            width=180,
+            command=self._on_menu_uninstall,
+        )
+        btn_uninstall.pack(fill="x", padx=6, pady=(3, 6))
+
+        self.menu_popup.place(relx=1.0, x=-20, y=44, anchor="ne")
+        self.menu_popup.lift()
+
+    def _close_menu(self):
+        if self.menu_popup is not None and self.menu_popup.winfo_exists():
+            self.menu_popup.destroy()
+        self.menu_popup = None
+
+    def _on_root_click(self, event):
+        if self.menu_popup is None or not self.menu_popup.winfo_exists():
+            return
+        widget = event.widget
+        if widget is None:
+            self._close_menu()
+            return
+        w_str = str(widget)
+        if w_str.startswith(str(self.menu_popup)) or w_str.startswith(str(self.btn_menu)):
+            return
+        self._close_menu()
+
+    def _on_menu_info(self):
+        self._close_menu()
+        self.show_info_dialog()
+
+    def _on_menu_uninstall(self):
+        self._close_menu()
+        self.uninstall_app()
+
+    def show_info_dialog(self):
+        """Mostra le informazioni dell'app e lo stato aggiornamenti con opzione di aggiornamento forzato."""
+        info_win = ctk.CTkToplevel(self)
+        info_win.title("Informazioni - QR Generator")
+        info_win.geometry("470x410")
+        info_win.resizable(False, False)
+        info_win.transient(self)
+        info_win.grab_set()
+
+        container = ctk.CTkFrame(info_win, fg_color="transparent")
+        container.pack(fill="both", expand=True, padx=24, pady=20)
+
+        ctk.CTkLabel(
+            container,
+            text="QR Generator",
+            font=ctk.CTkFont(size=20, weight="bold"),
+        ).pack(anchor="w")
+
+        ctk.CTkLabel(
+            container,
+            text="Comune di Salò — Generatore QR Code",
+            font=ctk.CTkFont(size=12),
+            text_color="gray60",
+        ).pack(anchor="w", pady=(0, 14))
+
+        details_frame = ctk.CTkFrame(container, corner_radius=8)
+        details_frame.pack(fill="x", pady=(0, 14))
+
+        rows = [
+            ("Versione:", f"v{APP_VERSION}"),
+            ("Autore:", APP_AUTHOR),
+            ("Licenza:", APP_LICENSE),
+        ]
+        for label_text, value_text in rows:
+            row = ctk.CTkFrame(details_frame, fg_color="transparent")
+            row.pack(fill="x", padx=14, pady=4)
+            ctk.CTkLabel(row, text=label_text, font=ctk.CTkFont(size=13, weight="bold"), width=85, anchor="w").pack(side="left")
+            ctk.CTkLabel(row, text=value_text, font=ctk.CTkFont(size=13), anchor="w").pack(side="left")
+
+        gh_row = ctk.CTkFrame(details_frame, fg_color="transparent")
+        gh_row.pack(fill="x", padx=14, pady=(4, 10))
+        ctk.CTkLabel(gh_row, text="GitHub:", font=ctk.CTkFont(size=13, weight="bold"), width=85, anchor="w").pack(side="left")
+        gh_link = ctk.CTkLabel(
+            gh_row,
+            text=GITHUB_REPO_URL,
+            font=ctk.CTkFont(size=12, underline=True),
+            text_color=("#1D4ED8", "#60A5FA"),
+            cursor="hand2",
+            anchor="w",
+        )
+        gh_link.pack(side="left")
+        gh_link.bind("<Button-1>", lambda e: webbrowser.open(GITHUB_REPO_URL))
+
+        # --- Sezione Stato Aggiornamenti ---
+        update_frame = ctk.CTkFrame(container, corner_radius=8, border_width=1)
+        update_frame.pack(fill="both", expand=True, pady=(0, 12))
+
+        status_label = ctk.CTkLabel(
+            update_frame,
+            text="🔄 Controllo aggiornamenti su GitHub in corso...",
+            font=ctk.CTkFont(size=13),
+            wraplength=390,
+            justify="left",
+        )
+        status_label.pack(anchor="w", padx=14, pady=(12, 8))
+
+        action_box = ctk.CTkFrame(update_frame, fg_color="transparent")
+        action_box.pack(fill="x", padx=14, pady=(0, 12))
+
+        def render_update_state(release, error=None):
+            if not info_win.winfo_exists():
+                return
+            for child in action_box.winfo_children():
+                child.destroy()
+
+            if error is not None:
+                status_label.configure(
+                    text="⚠️ Impossibile verificare gli aggiornamenti (offline o GitHub non raggiungibile).",
+                    text_color=("#B45309", "#FBBF24"),
+                )
+                manual_link = ctk.CTkLabel(
+                    action_box,
+                    text="Apri pagina GitHub Releases",
+                    font=ctk.CTkFont(size=12, underline=True),
+                    text_color=("#1D4ED8", "#60A5FA"),
+                    cursor="hand2",
+                )
+                manual_link.pack(anchor="w")
+                manual_link.bind("<Button-1>", lambda e: webbrowser.open(GITHUB_RELEASES_URL))
+                return
+
+            if release:
+                self.available_update = release
+                self._mark_update_badge()
+                remote_version, download_url, asset_name = release
+                status_label.configure(
+                    text=f"⚠️ È disponibile una nuova versione: v{remote_version} (attuale: v{APP_VERSION}).",
+                    text_color=("#B45309", "#FBBF24"),
+                )
+
+                def force_update():
+                    if info_win.winfo_exists():
+                        info_win.destroy()
+                    self._download_and_install_update(remote_version, download_url, asset_name)
+
+                ctk.CTkButton(
+                    action_box,
+                    text=f"⬇️ Forza aggiornamento a v{remote_version}",
+                    fg_color="#D97706",
+                    hover_color="#B45309",
+                    font=ctk.CTkFont(size=13, weight="bold"),
+                    command=force_update,
+                ).pack(fill="x", pady=(0, 6))
+
+                manual_link = ctk.CTkLabel(
+                    action_box,
+                    text="Oppure scarica manualmente da GitHub Releases",
+                    font=ctk.CTkFont(size=12, underline=True),
+                    text_color=("#1D4ED8", "#60A5FA"),
+                    cursor="hand2",
+                )
+                manual_link.pack(anchor="w")
+                manual_link.bind("<Button-1>", lambda e: webbrowser.open(GITHUB_RELEASES_URL))
+            else:
+                status_label.configure(
+                    text=f"✅ Applicazione aggiornata all'ultima versione disponibile (v{APP_VERSION}).",
+                    text_color=("#15803D", "#4ADE80"),
+                )
+
+        def check_worker():
+            try:
+                rel = fetch_latest_release()
+                self.after(0, render_update_state, rel, None)
+            except Exception as exc:
+                self.after(0, render_update_state, None, exc)
+
+        threading.Thread(target=check_worker, daemon=True).start()
+
+        ctk.CTkButton(container, text="Chiudi", width=110, command=info_win.destroy).pack(anchor="e")
+
+    def _find_uninstaller(self):
+        """Individua il percorso di unins000.exe dell'installazione corrente."""
+        if getattr(sys, "frozen", False):
+            local_unins = os.path.join(os.path.dirname(sys.executable), "unins000.exe")
+            if os.path.isfile(local_unins):
+                return local_unins
+
+        if winreg is not None:
+            reg_subkey = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_UNINSTALL_ID}"
+            for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                try:
+                    with winreg.OpenKey(hive, reg_subkey) as key:
+                        unins_val, _ = winreg.QueryValueEx(key, "UninstallString")
+                        unins_path = unins_val.strip().strip('"')
+                        if os.path.isfile(unins_path):
+                            return unins_path
+                except OSError:
+                    continue
+        return None
+
+    def uninstall_app(self):
+        """Avvia la disinstallazione completa dell'applicazione installata."""
+        if not getattr(sys, "frozen", False):
+            messagebox.showinfo(
+                "Modalità Sviluppo",
+                "La disinstallazione completa è disponibile solo nella versione installata tramite setup Windows.",
+            )
+            return
+
+        confirm = messagebox.askyesno(
+            "Disinstalla QR Generator",
+            "Sei sicuro di voler disinstallare completamente QR Generator da questo PC?\n"
+            "L'applicazione verrà chiusa e tutti i suoi file installati saranno rimossi.",
+        )
+        if not confirm:
+            return
+
+        uninstaller_path = self._find_uninstaller()
+        if not uninstaller_path:
+            messagebox.showerror(
+                "Disinstallazione non riuscita",
+                "Impossibile trovare il file di disinstallazione (unins000.exe).\n"
+                "Puoi rimuovere l'app da Impostazioni di Windows → App installate.",
+            )
+            return
+
+        try:
+            creationflags = (
+                getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                | getattr(subprocess, "DETACHED_PROCESS", 0)
+                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            )
+            cmd = f'ping 127.0.0.1 -n 2 >nul & "{uninstaller_path}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+            subprocess.Popen(["cmd", "/c", cmd], creationflags=creationflags)
+            self.destroy()
+            sys.exit(0)
+        except Exception as e:
+            messagebox.showerror(
+                "Errore Disinstallazione",
+                f"Impossibile avviare la disinstallazione:\n{e}",
+            )
+
     # --- Logica Logo ---
     def _load_preloaded_logo(self):
         """Carica il logo precaricato dal file logo.png incluso nella risorsa."""
@@ -314,8 +600,22 @@ class QRGenerator(ctk.CTk):
 
     def _setup_ui(self):
         """Definisce il layout principale e chiama le sezioni."""
+        self.top_bar = ctk.CTkFrame(self, fg_color="transparent")
+        self.top_bar.pack(fill="x", padx=20, pady=(12, 0))
+
+        self.btn_menu = ctk.CTkButton(
+            self.top_bar,
+            text="☰ Menu",
+            width=95,
+            height=30,
+            corner_radius=8,
+            font=ctk.CTkFont(size=13, weight="bold"),
+            command=self._toggle_menu,
+        )
+        self.btn_menu.pack(side="right")
+
         self.main_container = ctk.CTkFrame(self, fg_color="transparent")
-        self.main_container.pack(fill="both", expand=True, padx=20, pady=20)
+        self.main_container.pack(fill="both", expand=True, padx=20, pady=(8, 20))
 
         self.main_container.grid_columnconfigure(0, weight=0)
         self.main_container.grid_columnconfigure(1, weight=6)
