@@ -2,8 +2,11 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 ; Non-commercial use only
 
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
+
 #define MyAppName "QR Generator"
-#define MyAppVersion "1.0"
 #define MyAppPublisher "Antonello Manenti"
 #define MyAppURL "https://github.com/AntonelloManenti/QRGenerator/"
 #define MyAppExeName "QRGenerator.exe"
@@ -30,12 +33,16 @@ ArchitecturesAllowed=x64compatible
 ; the 64-bit view of the registry.
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
-LicenseFile=C:\Users\anton\Downloads\MIT License.txt
-; Uncomment the following line to run in non administrative install mode (install for current user only).
-;PrivilegesRequired=lowest
-OutputDir=C:\Progetti Dev\qr_generator
-OutputBaseFilename=qrgenerator_setup_v1.0
-SetupIconFile=C:\Progetti Dev\qr_generator\dev\icona.ico
+LicenseFile=LICENSE
+; Install per-user by default (enables silent auto-updates without UAC),
+; while still allowing administrative install via dialog.
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+CloseApplications=force
+CloseApplicationsFilter=*.exe
+OutputDir=releases
+OutputBaseFilename=qrgenerator_setup_v{#MyAppVersion}
+SetupIconFile=icona.ico
 SolidCompression=yes
 WizardStyle=modern
 
@@ -47,8 +54,7 @@ Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "C:\Progetti Dev\qr_generator\dev\dist\QRGenerator\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\Progetti Dev\qr_generator\dev\dist\QRGenerator\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\QRGenerator\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]
@@ -57,4 +63,4 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
-
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent

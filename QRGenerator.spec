@@ -5,11 +5,13 @@ a = Analysis(
     ['qr_generator.py'],
     pathex=[],
     binaries=[],
-    datas=[('icona.ico', '.')],
-    # AGGIUNGI QUI '_cffi_backend'
-    hiddenimports=['_cffi_backend'], 
+    datas=[('icona.ico', '.'), ('logo.png', '.')],
+    hiddenimports=[],
     hookspath=[],
-    # ... (il resto del file rimane invariato)
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    noarchive=False,
 )
 pyz = PYZ(a.pure)
 
